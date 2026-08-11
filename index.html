@@ -129,6 +129,7 @@
     <button class="tab-btn" data-tab="borclar">Borçlar</button>
     <button class="tab-btn" data-tab="krediler">Krediler</button>
     <button class="tab-btn" data-tab="krediKartlari">Kredi kartları</button>
+    <button class="tab-btn" data-tab="eksiBakiye">Eksi bakiye</button>
     <button class="tab-btn" data-tab="birikim">Birikim</button>
   </div>
 </nav>
@@ -175,6 +176,11 @@
     <table><thead><tr><th>Kategori</th><th>Limit</th><th>Güncel borç</th><th>Son ödeme günü</th><th></th></tr></thead><tbody id="tbody-krediKartlari"></tbody></table>
   </section>
 
+  <section class="section" id="section-eksiBakiye">
+    <div class="toolbar"><h2>Eksi bakiye</h2><button class="btn" onclick="openForm('eksiBakiye')">+ Yeni eksi bakiye</button></div>
+    <table><thead><tr><th>Banka</th><th>Güncel bakiye</th><th>Aylık faiz oranı</th><th>Son işlem</th><th></th></tr></thead><tbody id="tbody-eksiBakiye"></tbody></table>
+  </section>
+
   <section class="section" id="section-birikim">
     <div class="toolbar"><h2>Birikim</h2><button class="btn" onclick="openForm('birikim')">+ Yeni hedef</button></div>
     <table><thead><tr><th>Tür</th><th>Dönem</th><th>Açıklama</th><th>Hedef</th><th>Mevcut</th><th></th></tr></thead><tbody id="tbody-birikim"></tbody></table>
@@ -195,7 +201,7 @@
 const GAS_URL = "https://script.google.com/macros/s/AKfycbzfr0XEdCln99U0RXIx7cSOjM7wgnnS97AHprp6S8oxMLuupguPi9wMv4UBuvsSGZ1a/exec";
 /* =============================== */
 
-const SHEETS = ['Gelir','Gider','Borclar','Krediler','KrediKartlari','Birikim'];
+const SHEETS = ['Gelir','Gider','Borclar','Krediler','KrediKartlari','EksiBakiye','Birikim'];
 
 const TAB_CONFIG = {
   gelir: {
@@ -205,17 +211,19 @@ const TAB_CONFIG = {
       {key:'tarih', label:'Tarih', type:'date', required:true},
       {key:'kategori', label:'Kategori', type:'category', required:true},
       {key:'aciklama', label:'Açıklama', type:'text'},
-      {key:'tutar', label:'Tutar (₺)', type:'number', required:true}
+      {key:'tutar', label:'Tutar (₺)', type:'number', required:true},
+      {key:'tekrarlanan', label:'Her ay bu tarihte otomatik eklensin', type:'checkbox'}
     ]
   },
   gider: {
     sheet: 'Gider', catKey: 'Gider',
-    defaultCats: ['Market','Fatura','Ulaşım','Kira','Diğer'],
+    defaultCats: ['Market','Fatura','Ulaşım','Kira','Aidat','Diğer'],
     fields: [
       {key:'tarih', label:'Tarih', type:'date', required:true},
       {key:'kategori', label:'Kategori', type:'category', required:true},
       {key:'aciklama', label:'Açıklama', type:'text'},
-      {key:'tutar', label:'Tutar (₺)', type:'number', required:true}
+      {key:'tutar', label:'Tutar (₺)', type:'number', required:true},
+      {key:'tekrarlanan', label:'Her ay bu tarihte otomatik eklensin', type:'checkbox'}
     ]
   },
   borclar: {
@@ -251,6 +259,15 @@ const TAB_CONFIG = {
       {key:'sonOdemeGunu', label:'Son ödeme günü', type:'number'}
     ]
   },
+  eksiBakiye: {
+    sheet: 'EksiBakiye', catKey: 'EksiBakiye',
+    defaultCats: [],
+    fields: [
+      {key:'kategori', label:'Banka / hesap adı', type:'category', required:true},
+      {key:'guncelBakiye', label:'Güncel eksi bakiye (₺)', type:'number', required:true},
+      {key:'faizOrani', label:'Aylık faiz oranı (%)', type:'number', required:true}
+    ]
+  },
   birikim: {
     sheet: 'Birikim', catKey: 'Birikim',
     defaultCats: [],
@@ -264,7 +281,7 @@ const TAB_CONFIG = {
   }
 };
 
-let DATA = { Gelir:[], Gider:[], Borclar:[], Krediler:[], KrediKartlari:[], Birikim:[], Kategoriler:[] };
+let DATA = { Gelir:[], Gider:[], Borclar:[], Krediler:[], KrediKartlari:[], EksiBakiye:[], Birikim:[], Kategoriler:[] };
 let editState = null; // {tab, id} while editing
 
 // ---------- API ----------
@@ -292,7 +309,8 @@ function normalizeRow(row) {
   const out = Object.assign({}, row);
   Object.keys(out).forEach(k => {
     if (['tutar','kalan','toplamTutar','kalanTutar','aylikTaksit','taksitSayisi','kalanTaksit',
-         'limit','guncelBorc','kesimGunu','sonOdemeGunu','hedefTutar','mevcutTutar'].includes(k)) {
+         'limit','guncelBorc','kesimGunu','sonOdemeGunu','hedefTutar','mevcutTutar',
+         'guncelBakiye','faizOrani','tekrarGunu'].includes(k)) {
       out[k] = out[k] === '' || out[k] === undefined ? 0 : Number(out[k]);
     }
   });
@@ -354,6 +372,7 @@ function renderAll() {
   renderBorclar();
   renderKrediler();
   renderKrediKartlari();
+  renderEksiBakiye();
   renderBirikim();
   renderOzet();
 }
@@ -365,7 +384,7 @@ function renderGelir() {
     <tr>
       <td data-label="Tarih">${fmtDate(r.tarih)}</td>
       <td data-label="Kategori"><span class="badge">${r.kategori||''}</span></td>
-      <td data-label="Açıklama">${r.aciklama||''}</td>
+      <td data-label="Açıklama">${r.aciklama||''}${r.tekrarlanan==='EVET'?' <span class="badge">🔁 Aylık</span>':''}</td>
       <td data-label="Tutar" class="amount-pos">${fmtMoney(r.tutar)}</td>
       <td class="actions-cell">
         <button class="btn small secondary" onclick="openForm('gelir','${r.id}')">Düzenle</button>
@@ -381,7 +400,7 @@ function renderGider() {
     <tr>
       <td data-label="Tarih">${fmtDate(r.tarih)}</td>
       <td data-label="Kategori"><span class="badge">${r.kategori||''}</span></td>
-      <td data-label="Açıklama">${r.aciklama||''}</td>
+      <td data-label="Açıklama">${r.aciklama||''}${r.tekrarlanan==='EVET'?' <span class="badge">🔁 Aylık</span>':''}</td>
       <td data-label="Tutar" class="amount-neg">${fmtMoney(r.tutar)}</td>
       <td class="actions-cell">
         <button class="btn small secondary" onclick="openForm('gider','${r.id}')">Düzenle</button>
@@ -444,6 +463,23 @@ function renderKrediKartlari() {
     </tr>`).join('') : emptyRow(5);
 }
 
+function renderEksiBakiye() {
+  const body = document.getElementById('tbody-eksiBakiye');
+  const rows = [...DATA.EksiBakiye];
+  body.innerHTML = rows.length ? rows.map(r => `
+    <tr>
+      <td data-label="Banka"><span class="badge">${r.kategori||''}</span></td>
+      <td data-label="Güncel bakiye" class="amount-neg">${fmtMoney(r.guncelBakiye)}</td>
+      <td data-label="Aylık faiz oranı">%${r.faizOrani}</td>
+      <td data-label="Son işlem">${fmtDate(r.sonIslemTarihi)}</td>
+      <td class="actions-cell">
+        ${r.guncelBakiye>0 ? `<button class="btn small" onclick="odeEksiBakiye('${r.id}')">Ödeme yap</button><button class="btn small secondary" onclick="faizIslet('${r.id}')">Faiz işlet</button>` : ''}
+        <button class="btn small secondary" onclick="openForm('eksiBakiye','${r.id}')">Düzenle</button>
+        <button class="btn small danger" onclick="removeRow('eksiBakiye','${r.id}')">Sil</button>
+      </td>
+    </tr>`).join('') : emptyRow(5);
+}
+
 function renderBirikim() {
   const body = document.getElementById('tbody-birikim');
   const rows = [...DATA.Birikim].sort((a,b) => (b.donem||'').localeCompare(a.donem||''));
@@ -478,6 +514,7 @@ function renderOzet() {
   const toplamBorc = DATA.Borclar.filter(r => r.tur === 'Borcum').reduce((s,r)=>s+r.kalan,0);
   const toplamKrediBorcu = DATA.Krediler.reduce((s,r)=>s+r.kalanTutar,0);
   const toplamKartBorcu = DATA.KrediKartlari.reduce((s,r)=>s+r.guncelBorc,0);
+  const toplamEksiBakiye = DATA.EksiBakiye.reduce((s,r)=>s+r.guncelBakiye,0);
   const toplamBirikim = DATA.Birikim.reduce((s,r)=>s+r.mevcutTutar,0);
 
   const stats = [
@@ -487,6 +524,7 @@ function renderOzet() {
     {label:'Toplam borç', value: fmtMoney(toplamBorc), neg:true},
     {label:'Kredi bakiyesi', value: fmtMoney(toplamKrediBorcu), neg:true},
     {label:'Kart borcu', value: fmtMoney(toplamKartBorcu), neg:true},
+    {label:'Eksi bakiye', value: fmtMoney(toplamEksiBakiye), neg:true},
     {label:'Toplam birikim', value: fmtMoney(toplamBirikim), neg:false},
   ];
   document.getElementById('ozetStats').innerHTML = stats.map(s => `
@@ -530,6 +568,14 @@ function renderOzet() {
     }
   });
 
+  // eksi bakiye faiz uyarısı
+  DATA.EksiBakiye.forEach(r => {
+    if (r.guncelBakiye > 0 && r.faizOrani > 0) {
+      const aylikFaiz = Math.round(r.guncelBakiye * r.faizOrani / 100);
+      items.push({ic:'🏦', text:`${r.kategori} eksi bakiyesi işletilirse aylık ~${fmtMoney(aylikFaiz)} faiz yükü oluşur.`});
+    }
+  });
+
   // open debts
   const acikBorc = DATA.Borclar.filter(r => r.tur==='Borcum' && r.kalan>0);
   if (acikBorc.length) {
@@ -569,6 +615,10 @@ function openForm(tabKey, id) {
     if (f.type === 'select') {
       const opts = f.options.map(o => `<option value="${o}" ${val===o?'selected':''}>${o}</option>`).join('');
       return `<div class="field"><label>${f.label}</label><select id="f_${f.key}">${opts}</select></div>`;
+    }
+    if (f.type === 'checkbox') {
+      const checked = val === 'EVET' ? 'checked' : '';
+      return `<div class="field"><label class="field-row" style="cursor:pointer"><input type="checkbox" id="f_${f.key}" style="width:auto" ${checked}> ${f.label}</label></div>`;
     }
     const inputType = f.type === 'number' ? 'number' : (f.type === 'date' ? 'date' : 'text');
     const defVal = f.type === 'date' && !val ? new Date().toISOString().slice(0,10) : val;
@@ -610,10 +660,23 @@ async function submitForm() {
   const data = {};
   for (const f of cfg.fields) {
     const el = document.getElementById('f_' + f.key);
-    let v = el.value;
-    if (f.type === 'number') v = v === '' ? 0 : Number(v);
-    if (f.required && (v === '' || v === null)) { toast(f.label + ' zorunlu'); return; }
+    let v;
+    if (f.type === 'checkbox') {
+      v = el.checked ? 'EVET' : 'HAYIR';
+    } else {
+      v = el.value;
+      if (f.type === 'number') v = v === '' ? 0 : Number(v);
+      if (f.required && (v === '' || v === null)) { toast(f.label + ' zorunlu'); return; }
+    }
     data[f.key] = v;
+  }
+
+  if ((tabKey === 'gelir' || tabKey === 'gider') && data.tekrarlanan === 'EVET') {
+    data.tekrarGunu = new Date(data.tarih).getDate();
+    data.sonUretilenAy = data.tarih.slice(0,7);
+  } else if (tabKey === 'gelir' || tabKey === 'gider') {
+    data.tekrarGunu = '';
+    data.sonUretilenAy = '';
   }
 
   try {
@@ -714,6 +777,48 @@ async function payKart(id) {
 
     renderAll();
     toast('Kart ödemesi kaydedildi');
+  } catch (err) { toast('Hata: ' + err.message); }
+}
+
+async function faizIslet(id) {
+  const rec = DATA.EksiBakiye.find(r => String(r.id) === String(id));
+  if (!rec) return;
+  const faiz = Math.round(rec.guncelBakiye * (rec.faizOrani || 0) / 100 * 100) / 100;
+  if (!faiz || faiz <= 0) { toast('Faiz oranı veya bakiye 0'); return; }
+  if (!confirm(`${rec.kategori} için ${fmtMoney(faiz)} faiz işlenecek ve bakiyeye eklenecek. Onaylıyor musun?`)) return;
+  try {
+    const yeniBakiye = rec.guncelBakiye + faiz;
+    const bugun = new Date().toISOString().slice(0,10);
+    await apiCall('update', { sheet:'EksiBakiye', id, data: { guncelBakiye: yeniBakiye, sonIslemTarihi: bugun } });
+    rec.guncelBakiye = yeniBakiye; rec.sonIslemTarihi = bugun;
+
+    const entry = { tarih: bugun, kategori: rec.kategori, aciklama: 'Eksi bakiye faiz gideri', tutar: faiz };
+    const added = await apiCall('add', { sheet: 'Gider', data: entry });
+    DATA.Gider.push(normalizeRow(added));
+
+    renderAll();
+    toast('Faiz işlendi');
+  } catch (err) { toast('Hata: ' + err.message); }
+}
+
+async function odeEksiBakiye(id) {
+  const rec = DATA.EksiBakiye.find(r => String(r.id) === String(id));
+  if (!rec) return;
+  const amountStr = prompt('Ödeme tutarı:', rec.guncelBakiye);
+  const amount = Number(amountStr);
+  if (!amount || amount <= 0) return;
+  try {
+    const yeniBakiye = Math.max(0, rec.guncelBakiye - amount);
+    const bugun = new Date().toISOString().slice(0,10);
+    await apiCall('update', { sheet:'EksiBakiye', id, data: { guncelBakiye: yeniBakiye, sonIslemTarihi: bugun } });
+    rec.guncelBakiye = yeniBakiye; rec.sonIslemTarihi = bugun;
+
+    const entry = { tarih: bugun, kategori: rec.kategori, aciklama: 'Eksi bakiye ödemesi', tutar: amount };
+    const added = await apiCall('add', { sheet: 'Gider', data: entry });
+    DATA.Gider.push(normalizeRow(added));
+
+    renderAll();
+    toast('Ödeme kaydedildi');
   } catch (err) { toast('Hata: ' + err.message); }
 }
 
