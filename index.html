@@ -126,7 +126,6 @@
     <button class="tab-btn active" data-tab="ozet">Özet</button>
     <button class="tab-btn" data-tab="gelir">Gelir</button>
     <button class="tab-btn" data-tab="gider">Gider</button>
-    <button class="tab-btn" data-tab="borclar">Borçlar</button>
     <button class="tab-btn" data-tab="krediler">Krediler</button>
     <button class="tab-btn" data-tab="krediKartlari">Kredi kartları</button>
     <button class="tab-btn" data-tab="eksiBakiye">Eksi bakiye</button>
@@ -146,8 +145,18 @@
     </div>
 
     <div class="panel">
+      <h3>Yaklaşan ödemeler</h3>
+      <div id="upcomingList"></div>
+    </div>
+
+    <div class="panel">
       <h3>Akıllı analiz</h3>
       <div id="analysisList"></div>
+    </div>
+
+    <div class="panel">
+      <h3>Son işlemler</h3>
+      <div id="recentList"></div>
     </div>
   </section>
 
@@ -159,11 +168,6 @@
   <section class="section" id="section-gider">
     <div class="toolbar"><h2>Gider</h2><button class="btn" onclick="openForm('gider')">+ Yeni gider</button></div>
     <table><thead><tr><th>Tarih</th><th>Kategori</th><th>Açıklama</th><th>Tutar</th><th></th></tr></thead><tbody id="tbody-gider"></tbody></table>
-  </section>
-
-  <section class="section" id="section-borclar">
-    <div class="toolbar"><h2>Borçlar</h2><button class="btn" onclick="openForm('borclar')">+ Yeni borç</button></div>
-    <table><thead><tr><th>Tür</th><th>Kategori</th><th>Açıklama</th><th>Toplam</th><th>Kalan</th><th>Durum</th><th></th></tr></thead><tbody id="tbody-borclar"></tbody></table>
   </section>
 
   <section class="section" id="section-krediler">
@@ -201,7 +205,7 @@
 const GAS_URL = "https://script.google.com/macros/s/AKfycbzfr0XEdCln99U0RXIx7cSOjM7wgnnS97AHprp6S8oxMLuupguPi9wMv4UBuvsSGZ1a/exec";
 /* =============================== */
 
-const SHEETS = ['Gelir','Gider','Borclar','Krediler','KrediKartlari','EksiBakiye','Birikim'];
+const SHEETS = ['Gelir','Gider','Krediler','KrediKartlari','EksiBakiye','Birikim'];
 
 const TAB_CONFIG = {
   gelir: {
@@ -226,17 +230,6 @@ const TAB_CONFIG = {
       {key:'tekrarlanan', label:'Her ay bu tarihte otomatik eklensin', type:'checkbox'}
     ]
   },
-  borclar: {
-    sheet: 'Borclar', catKey: 'Borclar',
-    defaultCats: ['Kişisel','Aile','Diğer'],
-    fields: [
-      {key:'tarih', label:'Tarih', type:'date', required:true},
-      {key:'tur', label:'Tür', type:'select', options:['Borcum','Alacağım'], required:true},
-      {key:'kategori', label:'Kategori', type:'category', required:true},
-      {key:'aciklama', label:'Açıklama', type:'text'},
-      {key:'tutar', label:'Toplam tutar (₺)', type:'number', required:true}
-    ]
-  },
   krediler: {
     sheet: 'Krediler', catKey: 'Krediler',
     defaultCats: [],
@@ -245,7 +238,7 @@ const TAB_CONFIG = {
       {key:'toplamTutar', label:'Toplam tutar (₺)', type:'number', required:true},
       {key:'aylikTaksit', label:'Aylık taksit (₺)', type:'number', required:true},
       {key:'taksitSayisi', label:'Toplam taksit sayısı', type:'number', required:true},
-      {key:'baslangicTarihi', label:'Başlangıç tarihi', type:'date'}
+      {key:'baslangicTarihi', label:'Ödeme günü (bir sonraki/ilk taksit tarihi)', type:'date', required:true}
     ]
   },
   krediKartlari: {
@@ -281,7 +274,7 @@ const TAB_CONFIG = {
   }
 };
 
-let DATA = { Gelir:[], Gider:[], Borclar:[], Krediler:[], KrediKartlari:[], EksiBakiye:[], Birikim:[], Kategoriler:[] };
+let DATA = { Gelir:[], Gider:[], Krediler:[], KrediKartlari:[], EksiBakiye:[], Birikim:[], Kategoriler:[] };
 let editState = null; // {tab, id} while editing
 
 // ---------- API ----------
@@ -369,7 +362,6 @@ function fmtDate(d) {
 function renderAll() {
   renderGelir();
   renderGider();
-  renderBorclar();
   renderKrediler();
   renderKrediKartlari();
   renderEksiBakiye();
@@ -407,25 +399,6 @@ function renderGider() {
         <button class="btn small danger" onclick="removeRow('gider','${r.id}')">Sil</button>
       </td>
     </tr>`).join('') : emptyRow(5);
-}
-
-function renderBorclar() {
-  const body = document.getElementById('tbody-borclar');
-  const rows = [...DATA.Borclar].sort((a,b) => new Date(b.tarih)-new Date(a.tarih));
-  body.innerHTML = rows.length ? rows.map(r => `
-    <tr>
-      <td data-label="Tür">${r.tur||''}</td>
-      <td data-label="Kategori"><span class="badge">${r.kategori||''}</span></td>
-      <td data-label="Açıklama">${r.aciklama||''}</td>
-      <td data-label="Toplam">${fmtMoney(r.tutar)}</td>
-      <td data-label="Kalan" class="${r.tur==='Borcum'?'amount-neg':'amount-pos'}">${fmtMoney(r.kalan)}</td>
-      <td data-label="Durum"><span class="badge ${r.kalan>0?'open':'closed'}">${r.kalan>0?'Açık':'Kapalı'}</span></td>
-      <td class="actions-cell">
-        ${r.kalan>0 ? `<button class="btn small" onclick="payBorc('${r.id}')">Öde</button>` : ''}
-        <button class="btn small secondary" onclick="openForm('borclar','${r.id}')">Düzenle</button>
-        <button class="btn small danger" onclick="removeRow('borclar','${r.id}')">Sil</button>
-      </td>
-    </tr>`).join('') : emptyRow(7);
 }
 
 function renderKrediler() {
@@ -506,13 +479,14 @@ function renderOzet() {
   const now = new Date();
   const ym = now.toISOString().slice(0,7);
   const y = String(now.getFullYear());
+  const bugunGun = now.getDate();
 
   const gelirBuAy = DATA.Gelir.filter(r => (r.tarih||'').toString().slice(0,7) === ym).reduce((s,r)=>s+r.tutar,0);
   const giderBuAy = DATA.Gider.filter(r => (r.tarih||'').toString().slice(0,7) === ym).reduce((s,r)=>s+r.tutar,0);
   const net = gelirBuAy - giderBuAy;
 
-  const toplamBorc = DATA.Borclar.filter(r => r.tur === 'Borcum').reduce((s,r)=>s+r.kalan,0);
-  const toplamKrediBorcu = DATA.Krediler.reduce((s,r)=>s+r.kalanTutar,0);
+  const aktifKrediler = DATA.Krediler.filter(r => r.kalanTutar > 0);
+  const buAyTaksitler = aktifKrediler.reduce((s,r)=>s+r.aylikTaksit,0);
   const toplamKartBorcu = DATA.KrediKartlari.reduce((s,r)=>s+r.guncelBorc,0);
   const toplamEksiBakiye = DATA.EksiBakiye.reduce((s,r)=>s+r.guncelBakiye,0);
   const toplamBirikim = DATA.Birikim.reduce((s,r)=>s+r.mevcutTutar,0);
@@ -521,8 +495,7 @@ function renderOzet() {
     {label:'Bu ay gelir', value: fmtMoney(gelirBuAy), neg:false},
     {label:'Bu ay gider', value: fmtMoney(giderBuAy), neg:true},
     {label:'Bu ay net', value: fmtMoney(net), neg: net<0},
-    {label:'Toplam borç', value: fmtMoney(toplamBorc), neg:true},
-    {label:'Kredi bakiyesi', value: fmtMoney(toplamKrediBorcu), neg:true},
+    {label:'Bu ay taksitler', value: fmtMoney(buAyTaksitler), neg:true},
     {label:'Kart borcu', value: fmtMoney(toplamKartBorcu), neg:true},
     {label:'Eksi bakiye', value: fmtMoney(toplamEksiBakiye), neg:true},
     {label:'Toplam birikim', value: fmtMoney(toplamBirikim), neg:false},
@@ -545,13 +518,53 @@ function renderOzet() {
   });
   document.getElementById('goalBars').innerHTML = goalHtml;
 
-  // Smart analysis
+  // ---- Yaklaşan ödemeler (bu ay içinde henüz gerçekleşmemiş taahhütler) ----
+  const yaklasanlar = [];
+
+  DATA.Gider.filter(r => r.tekrarlanan === 'EVET' && r.sonUretilenAy !== ym).forEach(r => {
+    yaklasanlar.push({ gun: r.tekrarGunu || 1, kategori: r.kategori, aciklama: r.aciklama || 'Sabit gider', tutar: r.tutar, tip: 'Sabit gider' });
+  });
+  aktifKrediler.forEach(r => {
+    const gun = r.baslangicTarihi ? new Date(r.baslangicTarihi).getDate() : 1;
+    yaklasanlar.push({ gun, kategori: r.kategori, aciklama: 'Kredi taksidi', tutar: r.aylikTaksit, tip: 'Kredi' });
+  });
+  DATA.KrediKartlari.filter(r => r.guncelBorc > 0).forEach(r => {
+    yaklasanlar.push({ gun: r.sonOdemeGunu || 1, kategori: r.kategori, aciklama: `Kart borcu (güncel bakiye ${fmtMoney(r.guncelBorc)})`, tutar: r.guncelBorc, tip: 'Kredi kartı' });
+  });
+  yaklasanlar.sort((a,b) => a.gun - b.gun);
+
+  const yaklasanHtml = yaklasanlar.length ? yaklasanlar.map(y => `
+    <div class="analysis-item"><span class="ic">${y.gun <= bugunGun ? '🔴' : '📅'}</span>
+      <span><b>Ayın ${y.gun}'i</b> — ${y.kategori}: ${y.aciklama} — <b>${fmtMoney(y.tutar)}</b> ${y.gun <= bugunGun ? '(günü geçti, kontrol et)' : ''}</span>
+    </div>`).join('') : `<div class="analysis-item"><span class="ic">✅</span><span>Bu ay için bekleyen sabit ödeme görünmüyor.</span></div>`;
+  document.getElementById('upcomingList').innerHTML = yaklasanHtml;
+
+  // ---- Son işlemler ----
+  const sonIslemler = [
+    ...DATA.Gelir.map(r => Object.assign({}, r, { tip: 'gelir' })),
+    ...DATA.Gider.map(r => Object.assign({}, r, { tip: 'gider' }))
+  ].sort((a,b) => new Date(b.tarih) - new Date(a.tarih)).slice(0, 8);
+
+  document.getElementById('recentList').innerHTML = sonIslemler.length ? sonIslemler.map(r => `
+    <div class="analysis-item"><span class="ic">${r.tip === 'gelir' ? '⬆️' : '⬇️'}</span>
+      <span>${fmtDate(r.tarih)} — ${r.kategori}${r.aciklama ? ' · ' + r.aciklama : ''} — <b class="${r.tip==='gelir'?'amount-pos':'amount-neg'}">${fmtMoney(r.tutar)}</b></span>
+    </div>`).join('') : `<div class="analysis-item"><span class="ic">ℹ️</span><span>Henüz işlem yok.</span></div>`;
+
+  // ---- Akıllı analiz ----
   const items = [];
   if (giderBuAy > gelirBuAy && gelirBuAy > 0) {
     items.push({ic:'⚠️', text:`Bu ay giderlerin gelirini ${fmtMoney(giderBuAy-gelirBuAy)} aştı.`});
   } else if (gelirBuAy > 0) {
     items.push({ic:'✅', text:`Bu ay net olarak ${fmtMoney(net)} pozitifsin.`});
   }
+
+  // bu ay tahmini kalan harcanabilir bütçe
+  const odenmemisSabitGider = DATA.Gider.filter(r => r.tekrarlanan === 'EVET' && r.sonUretilenAy !== ym).reduce((s,r)=>s+r.tutar,0);
+  const kalanButce = gelirBuAy - giderBuAy - odenmemisSabitGider - buAyTaksitler;
+  if (gelirBuAy > 0 || giderBuAy > 0) {
+    items.push({ic:'💰', text:`Sabit ödemeler ve taksitler düşüldükten sonra bu ay için tahmini harcanabilir bütçen: ${fmtMoney(kalanButce)}.`});
+  }
+
   // top expense category this month
   const catTotals = {};
   DATA.Gider.filter(r => (r.tarih||'').toString().slice(0,7) === ym).forEach(r => {
@@ -560,11 +573,14 @@ function renderOzet() {
   const topCat = Object.entries(catTotals).sort((a,b)=>b[1]-a[1])[0];
   if (topCat) items.push({ic:'📊', text:`Bu ay en çok harcama yaptığın kategori: ${topCat[0]} (${fmtMoney(topCat[1])}).`});
 
-  // card usage warnings
+  // card usage + ödeme önerisi
   DATA.KrediKartlari.forEach(k => {
     if (k.limit > 0) {
       const usage = k.guncelBorc / k.limit * 100;
       if (usage >= 80) items.push({ic:'💳', text:`${k.kategori} kartında limitin %${Math.round(usage)}'ini kullanmışsın.`});
+    }
+    if (k.guncelBorc > 0) {
+      items.push({ic:'💡', text:`${k.kategori} kart borcun ${fmtMoney(k.guncelBorc)}. Tamamını kapatamıyorsan ekstrende yazan asgari tutarı öde; ödeyemediğin kısmı faiz işleteceğinden onu Eksi bakiye sekmesinde ayrı bir kayıt olarak takip etmeyi düşünebilirsin.`});
     }
   });
 
@@ -575,12 +591,6 @@ function renderOzet() {
       items.push({ic:'🏦', text:`${r.kategori} eksi bakiyesi işletilirse aylık ~${fmtMoney(aylikFaiz)} faiz yükü oluşur.`});
     }
   });
-
-  // open debts
-  const acikBorc = DATA.Borclar.filter(r => r.tur==='Borcum' && r.kalan>0);
-  if (acikBorc.length) {
-    items.push({ic:'📌', text:`${acikBorc.length} adet açık borcun var, toplam ${fmtMoney(acikBorc.reduce((s,r)=>s+r.kalan,0))}.`});
-  }
 
   // savings progress
   if (aylikHedef && aylikHedef.hedefTutar > 0) {
@@ -680,10 +690,6 @@ async function submitForm() {
   }
 
   try {
-    if (tabKey === 'borclar' && !id) {
-      data.kalan = data.tutar;
-      data.durum = 'Açık';
-    }
     if (tabKey === 'krediler' && !id) {
       data.kalanTutar = data.toplamTutar;
       data.kalanTaksit = data.taksitSayisi;
@@ -718,27 +724,6 @@ async function removeRow(tabKey, id) {
 }
 
 // ---------- Cross-tab smart actions ----------
-async function payBorc(id) {
-  const rec = DATA.Borclar.find(r => String(r.id) === String(id));
-  if (!rec) return;
-  const amountStr = prompt(`Ne kadar ${rec.tur === 'Borcum' ? 'ödeme' : 'tahsilat'} yaptın?`, rec.kalan);
-  const amount = Number(amountStr);
-  if (!amount || amount <= 0) return;
-  try {
-    const yeniKalan = Math.max(0, rec.kalan - amount);
-    await apiCall('update', { sheet:'Borclar', id, data: { kalan: yeniKalan, durum: yeniKalan<=0 ? 'Kapalı' : 'Açık' } });
-    rec.kalan = yeniKalan; rec.durum = yeniKalan<=0 ? 'Kapalı' : 'Açık';
-
-    const targetSheet = rec.tur === 'Borcum' ? 'Gider' : 'Gelir';
-    const entry = { tarih: new Date().toISOString().slice(0,10), kategori: rec.kategori, aciklama: `Borç ödemesi: ${rec.aciklama||''}`, tutar: amount };
-    const added = await apiCall('add', { sheet: targetSheet, data: entry });
-    DATA[targetSheet].push(normalizeRow(added));
-
-    renderAll();
-    toast('İşlem kaydedildi');
-  } catch (err) { toast('Hata: ' + err.message); }
-}
-
 async function payTaksit(id) {
   const rec = DATA.Krediler.find(r => String(r.id) === String(id));
   if (!rec) return;
