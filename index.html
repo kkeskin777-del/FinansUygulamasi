@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finansım</title>
+<style>
+  :root{
+    --bg:#F4FBF7;
+    --surface:#FFFFFF;
+    --card:#E8F5EF;
+    --card-2:#F1FAF5;
+    --primary:#5DCAA5;
+    --primary-dark:#0F6E56;
+    --primary-darker:#085041;
+    --accent:#1D9E75;
+    --text:#1F2D27;
+    --text-2:#5F6F68;
+    --border:#DCEEE4;
+    --danger:#D85A30;
+    --danger-bg:#FAECE7;
+    --danger-text:#993C1D;
+    --warn:#BA7517;
+    --warn-bg:#FAEEDA;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  header{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 20px;position:sticky;top:0;z-index:20;}
+  .header-row{display:flex;align-items:center;justify-content:space-between;max-width:1100px;margin:0 auto;}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;color:var(--primary-darker);}
+  .brand .dot{width:12px;height:12px;border-radius:50%;background:var(--primary);}
+  .sync-status{font-size:12px;color:var(--text-2);display:flex;align-items:center;gap:6px;}
+  .sync-dot{width:8px;height:8px;border-radius:50%;background:var(--primary);}
+  .sync-dot.err{background:var(--danger);}
+
+  nav{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:57px;z-index:19;overflow-x:auto;}
+  .tabs{display:flex;max-width:1100px;margin:0 auto;padding:0 20px;gap:4px;}
+  .tab-btn{border:none;background:transparent;padding:12px 14px;font-size:14px;font-weight:500;color:var(--text-2);cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;}
+  .tab-btn.active{color:var(--primary-darker);border-bottom:2px solid var(--primary);}
+
+  main{max-width:1100px;margin:0 auto;padding:20px;}
+  .section{display:none;}
+  .section.active{display:block;}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:18px;}
+  .stat-card{background:var(--card);border-radius:var(--radius);padding:14px 16px;}
+  .stat-card .label{font-size:12px;color:var(--primary-darker);opacity:.8;margin-bottom:4px;}
+  .stat-card .value{font-size:20px;font-weight:600;color:var(--primary-darker);}
+  .stat-card.neg .value{color:var(--danger-text);}
+  .stat-card.neg{background:var(--danger-bg);}
+  .stat-card.neg .label{color:var(--danger-text);}
+
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px;}
+  .panel h3{margin:0 0 10px;font-size:15px;color:var(--primary-darker);}
+  .analysis-item{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px;line-height:1.5;}
+  .analysis-item:last-child{border-bottom:none;}
+  .analysis-item .ic{font-size:16px;}
+
+  .goal-block{margin-bottom:14px;}
+  .goal-head{display:flex;justify-content:space-between;font-size:13px;color:var(--text-2);margin-bottom:6px;}
+  .goal-bar-track{background:var(--card);border-radius:999px;height:14px;overflow:hidden;}
+  .goal-bar-fill{background:var(--primary);height:100%;border-radius:999px;transition:width .3s;}
+  .goal-bar-fill.over{background:var(--accent);}
+
+  .toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap;}
+  .toolbar h2{margin:0;font-size:18px;color:var(--primary-darker);}
+  button{cursor:pointer;font-family:inherit;}
+  .btn{background:var(--primary);color:#04342C;border:none;padding:9px 16px;border-radius:10px;font-size:14px;font-weight:500;}
+  .btn:hover{background:var(--accent);}
+  .btn.secondary{background:var(--card);color:var(--primary-darker);}
+  .btn.secondary:hover{background:var(--border);}
+  .btn.danger{background:var(--danger-bg);color:var(--danger-text);}
+  .btn.small{padding:5px 10px;font-size:12px;border-radius:8px;}
+
+  table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;font-size:13px;}
+  thead th{background:var(--card-2);text-align:left;padding:10px 12px;color:var(--primary-darker);font-weight:600;font-size:12px;}
+  tbody td{padding:10px 12px;border-top:1px solid var(--border);}
+  tbody tr:hover{background:var(--card-2);}
+  .amount-pos{color:var(--primary-darker);font-weight:600;}
+  .amount-neg{color:var(--danger-text);font-weight:600;}
+  .actions-cell{display:flex;gap:6px;justify-content:flex-end;white-space:nowrap;}
+  .empty-row td{text-align:center;color:var(--text-2);padding:24px;}
+
+  .badge{display:inline-block;background:var(--card);color:var(--primary-darker);font-size:11px;padding:3px 9px;border-radius:999px;}
+  .badge.open{background:var(--warn-bg);color:var(--warn);}
+  .badge.closed{background:var(--card);color:var(--primary-darker);}
+
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(15,30,25,.35);z-index:50;align-items:center;justify-content:center;padding:16px;}
+  .modal-overlay.active{display:flex;}
+  .modal{background:var(--surface);border-radius:16px;padding:20px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto;}
+  .modal h3{margin:0 0 14px;color:var(--primary-darker);}
+  .field{margin-bottom:12px;}
+  .field label{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px;}
+  .field-row{display:flex;gap:6px;align-items:center;}
+  input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:9px;font-size:14px;background:var(--card-2);color:var(--text);font-family:inherit;}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--primary);border-color:var(--primary);}
+  .icon-btn{border:1px solid var(--border);background:var(--card-2);border-radius:9px;width:36px;height:36px;flex:none;font-size:16px;color:var(--primary-darker);}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
+
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--primary-darker);color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;z-index:100;opacity:0;transition:opacity .25s;pointer-events:none;}
+  .toast.show{opacity:1;}
+
+  @media(max-width:640px){
+    .toolbar{flex-direction:column;align-items:stretch;}
+    table{font-size:12px;}
+    thead{display:none;}
+    tbody tr{display:block;border-top:2px solid var(--border);padding:8px 0;}
+    tbody td{display:flex;justify-content:space-between;border-top:none;padding:4px 12px;}
+    tbody td::before{content:attr(data-label);color:var(--text-2);font-weight:500;}
+    .actions-cell{justify-content:flex-start;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-row">
+    <div class="brand"><span class="dot"></span>Finansım</div>
+    <div class="sync-status"><span class="sync-dot" id="syncDot"></span><span id="syncText">Yükleniyor...</span></div>
+  </div>
+</header>
+
+<nav>
+  <div class="tabs" id="tabBar">
+    <button class="tab-btn active" data-tab="ozet">Özet</button>
+    <button class="tab-btn" data-tab="gelir">Gelir</button>
+    <button class="tab-btn" data-tab="gider">Gider</button>
+    <button class="tab-btn" data-tab="borclar">Borçlar</button>
+    <button class="tab-btn" data-tab="krediler">Krediler</button>
+    <button class="tab-btn" data-tab="krediKartlari">Kredi kartları</button>
+    <button class="tab-btn" data-tab="birikim">Birikim</button>
+  </div>
+</nav>
+
+<main>
+
+  <section class="section active" id="section-ozet">
+    <div class="toolbar"><h2>Genel durum</h2></div>
+    <div class="grid" id="ozetStats"></div>
+
+    <div class="panel">
+      <h3>Birikim hedefleri</h3>
+      <div id="goalBars"></div>
+    </div>
+
+    <div class="panel">
+      <h3>Akıllı analiz</h3>
+      <div id="analysisList"></div>
+    </div>
+  </section>
+
+  <section class="section" id="section-gelir">
+    <div class="toolbar"><h2>Gelir</h2><button class="btn" onclick="openForm('gelir')">+ Yeni gelir</button></div>
+    <table><thead><tr><th>Tarih</th><th>Kategori</th><th>Açıklama</th><th>Tutar</th><th></th></tr></thead><tbody id="tbody-gelir"></tbody></table>
+  </section>
+
+  <section class="section" id="section-gider">
+    <div class="toolbar"><h2>Gider</h2><button class="btn" onclick="openForm('gider')">+ Yeni gider</button></div>
+    <table><thead><tr><th>Tarih</th><th>Kategori</th><th>Açıklama</th><th>Tutar</th><th></th></tr></thead><tbody id="tbody-gider"></tbody></table>
+  </section>
+
+  <section class="section" id="section-borclar">
+    <div class="toolbar"><h2>Borçlar</h2><button class="btn" onclick="openForm('borclar')">+ Yeni borç</button></div>
+    <table><thead><tr><th>Tür</th><th>Kategori</th><th>Açıklama</th><th>Toplam</th><th>Kalan</th><th>Durum</th><th></th></tr></thead><tbody id="tbody-borclar"></tbody></table>
+  </section>
+
+  <section class="section" id="section-krediler">
+    <div class="toolbar"><h2>Krediler</h2><button class="btn" onclick="openForm('krediler')">+ Yeni kredi</button></div>
+    <table><thead><tr><th>Kategori</th><th>Toplam</th><th>Kalan</th><th>Taksit</th><th>Kalan taksit</th><th></th></tr></thead><tbody id="tbody-krediler"></tbody></table>
+  </section>
+
+  <section class="section" id="section-krediKartlari">
+    <div class="toolbar"><h2>Kredi kartları</h2><button class="btn" onclick="openForm('krediKartlari')">+ Yeni kart</button></div>
+    <table><thead><tr><th>Kategori</th><th>Limit</th><th>Güncel borç</th><th>Son ödeme günü</th><th></th></tr></thead><tbody id="tbody-krediKartlari"></tbody></table>
+  </section>
+
+  <section class="section" id="section-birikim">
+    <div class="toolbar"><h2>Birikim</h2><button class="btn" onclick="openForm('birikim')">+ Yeni hedef</button></div>
+    <table><thead><tr><th>Tür</th><th>Dönem</th><th>Açıklama</th><th>Hedef</th><th>Mevcut</th><th></th></tr></thead><tbody id="tbody-birikim"></tbody></table>
+  </section>
+
+</main>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalBody"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ AYAR ============
+   Aşağıya, Google Apps Script'i "Web uygulaması" olarak
+   dağıttıktan sonra aldığın URL'yi yapıştır. */
+const GAS_URL = "https://script.google.com/macros/s/AKfycbzfr0XEdCln99U0RXIx7cSOjM7wgnnS97AHprp6S8oxMLuupguPi9wMv4UBuvsSGZ1a/exec";
+/* =============================== */
+
+const SHEETS = ['Gelir','Gider','Borclar','Krediler','KrediKartlari','Birikim'];
+
+const TAB_CONFIG = {
+  gelir: {
+    sheet: 'Gelir', catKey: 'Gelir',
+    defaultCats: ['Maaş','Freelance','Diğer'],
+    fields: [
+      {key:'tarih', label:'Tarih', type:'date', required:true},
+      {key:'kategori', label:'Kategori', type:'category', required:true},
+      {key:'aciklama', label:'Açıklama', type:'text'},
+      {key:'tutar', label:'Tutar (₺)', type:'number', required:true}
+    ]
+  },
+  gider: {
+    sheet: 'Gider', catKey: 'Gider',
+    defaultCats: ['Market','Fatura','Ulaşım','Kira','Diğer'],
+    fields: [
+      {key:'tarih', label:'Tarih', type:'date', required:true},
+      {key:'kategori', label:'Kategori', type:'category', required:true},
+      {key:'aciklama', label:'Açıklama', type:'text'},
+      {key:'tutar', label:'Tutar (₺)', type:'number', required:true}
+    ]
+  },
+  borclar: {
+    sheet: 'Borclar', catKey: 'Borclar',
+    defaultCats: ['Kişisel','Aile','Diğer'],
+    fields: [
+      {key:'tarih', label:'Tarih', type:'date', required:true},
+      {key:'tur', label:'Tür', type:'select', options:['Borcum','Alacağım'], required:true},
+      {key:'kategori', label:'Kategori', type:'category', required:true},
+      {key:'aciklama', label:'Açıklama', type:'text'},
+      {key:'tutar', label:'Toplam tutar (₺)', type:'number', required:true}
+    ]
+  },
+  krediler: {
+    sheet: 'Krediler', catKey: 'Krediler',
+    defaultCats: [],
+    fields: [
+      {key:'kategori', label:'Kredi adı / banka', type:'category', required:true},
+      {key:'toplamTutar', label:'Toplam tutar (₺)', type:'number', required:true},
+      {key:'aylikTaksit', label:'Aylık taksit (₺)', type:'number', required:true},
+      {key:'taksitSayisi', label:'Toplam taksit sayısı', type:'number', required:true},
+      {key:'baslangicTarihi', label:'Başlangıç tarihi', type:'date'}
+    ]
+  },
+  krediKartlari: {
+    sheet: 'KrediKartlari', catKey: 'KrediKartlari',
+    defaultCats: [],
+    fields: [
+      {key:'kategori', label:'Kart adı', type:'category', required:true},
+      {key:'limit', label:'Limit (₺)', type:'number', required:true},
+      {key:'guncelBorc', label:'Güncel borç (₺)', type:'number', required:true},
+      {key:'kesimGunu', label:'Hesap kesim günü', type:'number'},
+      {key:'sonOdemeGunu', label:'Son ödeme günü', type:'number'}
+    ]
+  },
+  birikim: {
+    sheet: 'Birikim', catKey: 'Birikim',
+    defaultCats: [],
+    fields: [
+      {key:'tur', label:'Tür', type:'select', options:['Aylık','Yıllık'], required:true},
+      {key:'donem', label:'Dönem (Aylık: 2026-08, Yıllık: 2026)', type:'text', required:true},
+      {key:'aciklama', label:'Açıklama', type:'text'},
+      {key:'hedefTutar', label:'Hedef tutar (₺)', type:'number', required:true},
+      {key:'mevcutTutar', label:'Mevcut tutar (₺)', type:'number', required:true}
+    ]
+  }
+};
+
+let DATA = { Gelir:[], Gider:[], Borclar:[], Krediler:[], KrediKartlari:[], Birikim:[], Kategoriler:[] };
+let editState = null; // {tab, id} while editing
+
+// ---------- API ----------
+async function apiCall(action, payload) {
+  const body = Object.assign({action}, payload || {});
+  const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(body) });
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || 'Bilinmeyen hata');
+  return json.result;
+}
+
+async function loadAll() {
+  setSync('loading', 'Yükleniyor...');
+  try {
+    const result = await apiCall('listAll');
+    Object.keys(result).forEach(k => DATA[k] = (result[k]||[]).map(normalizeRow));
+    setSync('ok', 'Senkronize');
+    renderAll();
+  } catch (err) {
+    setSync('err', 'Bağlanamadı: ' + err.message);
+  }
+}
+
+function normalizeRow(row) {
+  const out = Object.assign({}, row);
+  Object.keys(out).forEach(k => {
+    if (['tutar','kalan','toplamTutar','kalanTutar','aylikTaksit','taksitSayisi','kalanTaksit',
+         'limit','guncelBorc','kesimGunu','sonOdemeGunu','hedefTutar','mevcutTutar'].includes(k)) {
+      out[k] = out[k] === '' || out[k] === undefined ? 0 : Number(out[k]);
+    }
+  });
+  return out;
+}
+
+function setSync(state, text) {
+  document.getElementById('syncText').textContent = text;
+  document.getElementById('syncDot').className = 'sync-dot' + (state === 'err' ? ' err' : '');
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ---------- Tabs ----------
+document.getElementById('tabBar').addEventListener('click', e => {
+  const btn = e.target.closest('.tab-btn');
+  if (!btn) return;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('section-' + btn.dataset.tab).classList.add('active');
+});
+
+// ---------- Category helpers ----------
+function categoriesFor(tabKey) {
+  const cfg = TAB_CONFIG[tabKey];
+  const fromSheet = DATA.Kategoriler.filter(k => k.sekme === cfg.catKey).map(k => k.adi);
+  const set = new Set([...cfg.defaultCats, ...fromSheet]);
+  return Array.from(set);
+}
+
+async function addCategory(tabKey, name) {
+  if (!name || !name.trim()) return;
+  const cfg = TAB_CONFIG[tabKey];
+  await apiCall('add', { sheet: 'Kategoriler', data: { sekme: cfg.catKey, adi: name.trim() } });
+  DATA.Kategoriler.push({ sekme: cfg.catKey, adi: name.trim() });
+}
+
+// ---------- Formatting ----------
+function fmtMoney(n) {
+  return (n || 0).toLocaleString('tr-TR', { maximumFractionDigits: 0 }) + ' ₺';
+}
+function fmtDate(d) {
+  if (!d) return '-';
+  const dt = new Date(d);
+  if (isNaN(dt)) return d;
+  return dt.toLocaleDateString('tr-TR');
+}
+
+// ---------- Render: generic tables ----------
+function renderAll() {
+  renderGelir();
+  renderGider();
+  renderBorclar();
+  renderKrediler();
+  renderKrediKartlari();
+  renderBirikim();
+  renderOzet();
+}
+
+function renderGelir() {
+  const body = document.getElementById('tbody-gelir');
+  const rows = [...DATA.Gelir].sort((a,b) => new Date(b.tarih)-new Date(a.tarih));
+  body.innerHTML = rows.length ? rows.map(r => `
+    <tr>
+      <td data-label="Tarih">${fmtDate(r.tarih)}</td>
+      <td data-label="Kategori"><span class="badge">${r.kategori||''}</span></td>
+      <td data-label="Açıklama">${r.aciklama||''}</td>
+      <td data-label="Tutar" class="amount-pos">${fmtMoney(r.tutar)}</td>
+      <td class="actions-cell">
+        <button class="btn small secondary" onclick="openForm('gelir','${r.id}')">Düzenle</button>
+        <button class="btn small danger" onclick="removeRow('gelir','${r.id}')">Sil</button>
+      </td>
+    </tr>`).join('') : emptyRow(5);
+}
+
+function renderGider() {
+  const body = document.getElementById('tbody-gider');
+  const rows = [...DATA.Gider].sort((a,b) => new Date(b.tarih)-new Date(a.tarih));
+  body.innerHTML = rows.length ? rows.map(r => `
+    <tr>
+      <td data-label="Tarih">${fmtDate(r.tarih)}</td>
+      <td data-label="Kategori"><span class="badge">${r.kategori||''}</span></td>
+      <td data-label="Açıklama">${r.aciklama||''}</td>
+      <td data-label="Tutar" class="amount-neg">${fmtMoney(r.tutar)}</td>
+      <td class="actions-cell">
+        <button class="btn small secondary" onclick="openForm('gider','${r.id}')">Düzenle</button>
+        <button class="btn small danger" onclick="removeRow('gider','${r.id}')">Sil</button>
+      </td>
+    </tr>`).join('') : emptyRow(5);
+}
+
+function renderBorclar() {
+  const body = document.getElementById('tbody-borclar');
+  const rows = [...DATA.Borclar].sort((a,b) => new Date(b.tarih)-new Date(a.tarih));
+  body.innerHTML = rows.length ? rows.map(r => `
+    <tr>
+      <td data-label="Tür">${r.tur||''}</td>
+      <td data-label="Kategori"><span class="badge">${r.kategori||''}</span></td>
+      <td data-label="Açıklama">${r.aciklama||''}</td>
+      <td data-label="Toplam">${fmtMoney(r.tutar)}</td>
+      <td data-label="Kalan" class="${r.tur==='Borcum'?'amount-neg':'amount-pos'}">${fmtMoney(r.kalan)}</td>
+      <td data-label="Durum"><span class="badge ${r.kalan>0?'open':'closed'}">${r.kalan>0?'Açık':'Kapalı'}</span></td>
+      <td class="actions-cell">
+        ${r.kalan>0 ? `<button class="btn small" onclick="payBorc('${r.id}')">Öde</button>` : ''}
+        <button class="btn small secondary" onclick="openForm('borclar','${r.id}')">Düzenle</button>
+        <button class="btn small danger" onclick="removeRow('borclar','${r.id}')">Sil</button>
+      </td>
+    </tr>`).join('') : emptyRow(7);
+}
+
+function renderKrediler() {
+  const body = document.getElementById('tbody-krediler');
+  const rows = [...DATA.Krediler];
+  body.innerHTML = rows.length ? rows.map(r => `
+    <tr>
+      <td data-label="Kategori"><span class="badge">${r.kategori||''}</span></td>
+      <td data-label="Toplam">${fmtMoney(r.toplamTutar)}</td>
+      <td data-label="Kalan" class="amount-neg">${fmtMoney(r.kalanTutar)}</td>
+      <td data-label="Taksit">${fmtMoney(r.aylikTaksit)}</td>
+      <td data-label="Kalan taksit">${r.kalanTaksit ?? r.taksitSayisi}</td>
+      <td class="actions-cell">
+        ${r.kalanTutar>0 ? `<button class="btn small" onclick="payTaksit('${r.id}')">Taksit öde</button>` : ''}
+        <button class="btn small secondary" onclick="openForm('krediler','${r.id}')">Düzenle</button>
+        <button class="btn small danger" onclick="removeRow('krediler','${r.id}')">Sil</button>
+      </td>
+    </tr>`).join('') : emptyRow(6);
+}
+
+function renderKrediKartlari() {
+  const body = document.getElementById('tbody-krediKartlari');
+  const rows = [...DATA.KrediKartlari];
+  body.innerHTML = rows.length ? rows.map(r => `
+    <tr>
+      <td data-label="Kategori"><span class="badge">${r.kategori||''}</span></td>
+      <td data-label="Limit">${fmtMoney(r.limit)}</td>
+      <td data-label="Güncel borç" class="amount-neg">${fmtMoney(r.guncelBorc)}</td>
+      <td data-label="Son ödeme günü">${r.sonOdemeGunu||'-'}</td>
+      <td class="actions-cell">
+        ${r.guncelBorc>0 ? `<button class="btn small" onclick="payKart('${r.id}')">Ödeme yap</button>` : ''}
+        <button class="btn small secondary" onclick="openForm('krediKartlari','${r.id}')">Düzenle</button>
+        <button class="btn small danger" onclick="removeRow('krediKartlari','${r.id}')">Sil</button>
+      </td>
+    </tr>`).join('') : emptyRow(5);
+}
+
+function renderBirikim() {
+  const body = document.getElementById('tbody-birikim');
+  const rows = [...DATA.Birikim].sort((a,b) => (b.donem||'').localeCompare(a.donem||''));
+  body.innerHTML = rows.length ? rows.map(r => `
+    <tr>
+      <td data-label="Tür">${r.tur||''}</td>
+      <td data-label="Dönem">${r.donem||''}</td>
+      <td data-label="Açıklama">${r.aciklama||''}</td>
+      <td data-label="Hedef">${fmtMoney(r.hedefTutar)}</td>
+      <td data-label="Mevcut" class="amount-pos">${fmtMoney(r.mevcutTutar)}</td>
+      <td class="actions-cell">
+        <button class="btn small secondary" onclick="openForm('birikim','${r.id}')">Düzenle</button>
+        <button class="btn small danger" onclick="removeRow('birikim','${r.id}')">Sil</button>
+      </td>
+    </tr>`).join('') : emptyRow(6);
+}
+
+function emptyRow(colspan) {
+  return `<tr class="empty-row"><td colspan="${colspan}">Henüz kayıt yok</td></tr>`;
+}
+
+// ---------- Dashboard ----------
+function renderOzet() {
+  const now = new Date();
+  const ym = now.toISOString().slice(0,7);
+  const y = String(now.getFullYear());
+
+  const gelirBuAy = DATA.Gelir.filter(r => (r.tarih||'').toString().slice(0,7) === ym).reduce((s,r)=>s+r.tutar,0);
+  const giderBuAy = DATA.Gider.filter(r => (r.tarih||'').toString().slice(0,7) === ym).reduce((s,r)=>s+r.tutar,0);
+  const net = gelirBuAy - giderBuAy;
+
+  const toplamBorc = DATA.Borclar.filter(r => r.tur === 'Borcum').reduce((s,r)=>s+r.kalan,0);
+  const toplamKrediBorcu = DATA.Krediler.reduce((s,r)=>s+r.kalanTutar,0);
+  const toplamKartBorcu = DATA.KrediKartlari.reduce((s,r)=>s+r.guncelBorc,0);
+  const toplamBirikim = DATA.Birikim.reduce((s,r)=>s+r.mevcutTutar,0);
+
+  const stats = [
+    {label:'Bu ay gelir', value: fmtMoney(gelirBuAy), neg:false},
+    {label:'Bu ay gider', value: fmtMoney(giderBuAy), neg:true},
+    {label:'Bu ay net', value: fmtMoney(net), neg: net<0},
+    {label:'Toplam borç', value: fmtMoney(toplamBorc), neg:true},
+    {label:'Kredi bakiyesi', value: fmtMoney(toplamKrediBorcu), neg:true},
+    {label:'Kart borcu', value: fmtMoney(toplamKartBorcu), neg:true},
+    {label:'Toplam birikim', value: fmtMoney(toplamBirikim), neg:false},
+  ];
+  document.getElementById('ozetStats').innerHTML = stats.map(s => `
+    <div class="stat-card ${s.neg?'neg':''}"><div class="label">${s.label}</div><div class="value">${s.value}</div></div>
+  `).join('');
+
+  // Goal bars
+  const aylikHedef = DATA.Birikim.find(r => r.tur === 'Aylık' && r.donem === ym);
+  const yillikHedef = DATA.Birikim.find(r => r.tur === 'Yıllık' && r.donem === y);
+  let goalHtml = '';
+  [ {label:'Aylık hedef ('+ym+')', rec:aylikHedef}, {label:'Yıllık hedef ('+y+')', rec:yillikHedef} ].forEach(g => {
+    if (!g.rec) {
+      goalHtml += `<div class="goal-block"><div class="goal-head"><span>${g.label}</span><span>Hedef girilmedi</span></div><div class="goal-bar-track"><div class="goal-bar-fill" style="width:0%"></div></div></div>`;
+    } else {
+      const pct = g.rec.hedefTutar > 0 ? Math.min(100, Math.round(g.rec.mevcutTutar / g.rec.hedefTutar * 100)) : 0;
+      goalHtml += `<div class="goal-block"><div class="goal-head"><span>${g.label}</span><span>${fmtMoney(g.rec.mevcutTutar)} / ${fmtMoney(g.rec.hedefTutar)} (%${pct})</span></div><div class="goal-bar-track"><div class="goal-bar-fill ${pct>=100?'over':''}" style="width:${pct}%"></div></div></div>`;
+    }
+  });
+  document.getElementById('goalBars').innerHTML = goalHtml;
+
+  // Smart analysis
+  const items = [];
+  if (giderBuAy > gelirBuAy && gelirBuAy > 0) {
+    items.push({ic:'⚠️', text:`Bu ay giderlerin gelirini ${fmtMoney(giderBuAy-gelirBuAy)} aştı.`});
+  } else if (gelirBuAy > 0) {
+    items.push({ic:'✅', text:`Bu ay net olarak ${fmtMoney(net)} pozitifsin.`});
+  }
+  // top expense category this month
+  const catTotals = {};
+  DATA.Gider.filter(r => (r.tarih||'').toString().slice(0,7) === ym).forEach(r => {
+    catTotals[r.kategori] = (catTotals[r.kategori]||0) + r.tutar;
+  });
+  const topCat = Object.entries(catTotals).sort((a,b)=>b[1]-a[1])[0];
+  if (topCat) items.push({ic:'📊', text:`Bu ay en çok harcama yaptığın kategori: ${topCat[0]} (${fmtMoney(topCat[1])}).`});
+
+  // card usage warnings
+  DATA.KrediKartlari.forEach(k => {
+    if (k.limit > 0) {
+      const usage = k.guncelBorc / k.limit * 100;
+      if (usage >= 80) items.push({ic:'💳', text:`${k.kategori} kartında limitin %${Math.round(usage)}'ini kullanmışsın.`});
+    }
+  });
+
+  // open debts
+  const acikBorc = DATA.Borclar.filter(r => r.tur==='Borcum' && r.kalan>0);
+  if (acikBorc.length) {
+    items.push({ic:'📌', text:`${acikBorc.length} adet açık borcun var, toplam ${fmtMoney(acikBorc.reduce((s,r)=>s+r.kalan,0))}.`});
+  }
+
+  // savings progress
+  if (aylikHedef && aylikHedef.hedefTutar > 0) {
+    const pct = Math.round(aylikHedef.mevcutTutar / aylikHedef.hedefTutar * 100);
+    if (pct >= 100) items.push({ic:'🎉', text:'Bu ayki birikim hedefine ulaştın!'});
+    else items.push({ic:'🎯', text:`Aylık birikim hedefinin %${pct}'ine ulaştın.`});
+  }
+
+  if (!items.length) items.push({ic:'ℹ️', text:'Henüz analiz için yeterli veri yok, kayıt eklemeye başla.'});
+
+  document.getElementById('analysisList').innerHTML = items.map(i => `
+    <div class="analysis-item"><span class="ic">${i.ic}</span><span>${i.text}</span></div>
+  `).join('');
+}
+
+// ---------- Generic form modal ----------
+function openForm(tabKey, id) {
+  const cfg = TAB_CONFIG[tabKey];
+  const existing = id ? DATA[cfg.sheet].find(r => String(r.id) === String(id)) : null;
+  editState = { tabKey, id: id || null };
+
+  const fieldsHtml = cfg.fields.map(f => {
+    const val = existing ? (existing[f.key] ?? '') : '';
+    if (f.type === 'category') {
+      const cats = categoriesFor(tabKey);
+      const opts = cats.map(c => `<option value="${c}" ${val===c?'selected':''}>${c}</option>`).join('');
+      return `<div class="field"><label>${f.label}</label><div class="field-row">
+        <select id="f_${f.key}">${opts}</select>
+        <button type="button" class="icon-btn" title="Yeni kategori" onclick="promptNewCategory('${tabKey}','f_${f.key}')">+</button>
+      </div></div>`;
+    }
+    if (f.type === 'select') {
+      const opts = f.options.map(o => `<option value="${o}" ${val===o?'selected':''}>${o}</option>`).join('');
+      return `<div class="field"><label>${f.label}</label><select id="f_${f.key}">${opts}</select></div>`;
+    }
+    const inputType = f.type === 'number' ? 'number' : (f.type === 'date' ? 'date' : 'text');
+    const defVal = f.type === 'date' && !val ? new Date().toISOString().slice(0,10) : val;
+    return `<div class="field"><label>${f.label}</label><input id="f_${f.key}" type="${inputType}" value="${defVal}" ${f.type==='number'?'step="0.01"':''}></div>`;
+  }).join('');
+
+  document.getElementById('modalBody').innerHTML = `
+    <h3>${existing ? 'Kaydı düzenle' : 'Yeni kayıt'}</h3>
+    ${fieldsHtml}
+    <div class="modal-actions">
+      <button class="btn secondary" onclick="closeModal()">Vazgeç</button>
+      <button class="btn" onclick="submitForm()">${existing ? 'Güncelle' : 'Kaydet'}</button>
+    </div>
+  `;
+  document.getElementById('modalOverlay').classList.add('active');
+}
+
+async function promptNewCategory(tabKey, selectId) {
+  const name = prompt('Yeni kategori adı:');
+  if (!name) return;
+  try {
+    await addCategory(tabKey, name);
+    const sel = document.getElementById(selectId);
+    const opt = document.createElement('option');
+    opt.value = name.trim(); opt.textContent = name.trim(); opt.selected = true;
+    sel.appendChild(opt);
+    toast('Kategori eklendi');
+  } catch (err) { toast('Hata: ' + err.message); }
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('active');
+  editState = null;
+}
+
+async function submitForm() {
+  const { tabKey, id } = editState;
+  const cfg = TAB_CONFIG[tabKey];
+  const data = {};
+  for (const f of cfg.fields) {
+    const el = document.getElementById('f_' + f.key);
+    let v = el.value;
+    if (f.type === 'number') v = v === '' ? 0 : Number(v);
+    if (f.required && (v === '' || v === null)) { toast(f.label + ' zorunlu'); return; }
+    data[f.key] = v;
+  }
+
+  try {
+    if (tabKey === 'borclar' && !id) {
+      data.kalan = data.tutar;
+      data.durum = 'Açık';
+    }
+    if (tabKey === 'krediler' && !id) {
+      data.kalanTutar = data.toplamTutar;
+      data.kalanTaksit = data.taksitSayisi;
+    }
+    if (id) {
+      await apiCall('update', { sheet: cfg.sheet, id, data });
+      const idx = DATA[cfg.sheet].findIndex(r => String(r.id) === String(id));
+      DATA[cfg.sheet][idx] = normalizeRow(Object.assign({}, DATA[cfg.sheet][idx], data));
+    } else {
+      const result = await apiCall('add', { sheet: cfg.sheet, data });
+      DATA[cfg.sheet].push(normalizeRow(result));
+    }
+    closeModal();
+    renderAll();
+    toast('Kaydedildi');
+  } catch (err) {
+    toast('Hata: ' + err.message);
+  }
+}
+
+async function removeRow(tabKey, id) {
+  if (!confirm('Bu kaydı silmek istediğine emin misin?')) return;
+  const cfg = TAB_CONFIG[tabKey];
+  try {
+    await apiCall('delete', { sheet: cfg.sheet, id });
+    DATA[cfg.sheet] = DATA[cfg.sheet].filter(r => String(r.id) !== String(id));
+    renderAll();
+    toast('Silindi');
+  } catch (err) {
+    toast('Hata: ' + err.message);
+  }
+}
+
+// ---------- Cross-tab smart actions ----------
+async function payBorc(id) {
+  const rec = DATA.Borclar.find(r => String(r.id) === String(id));
+  if (!rec) return;
+  const amountStr = prompt(`Ne kadar ${rec.tur === 'Borcum' ? 'ödeme' : 'tahsilat'} yaptın?`, rec.kalan);
+  const amount = Number(amountStr);
+  if (!amount || amount <= 0) return;
+  try {
+    const yeniKalan = Math.max(0, rec.kalan - amount);
+    await apiCall('update', { sheet:'Borclar', id, data: { kalan: yeniKalan, durum: yeniKalan<=0 ? 'Kapalı' : 'Açık' } });
+    rec.kalan = yeniKalan; rec.durum = yeniKalan<=0 ? 'Kapalı' : 'Açık';
+
+    const targetSheet = rec.tur === 'Borcum' ? 'Gider' : 'Gelir';
+    const entry = { tarih: new Date().toISOString().slice(0,10), kategori: rec.kategori, aciklama: `Borç ödemesi: ${rec.aciklama||''}`, tutar: amount };
+    const added = await apiCall('add', { sheet: targetSheet, data: entry });
+    DATA[targetSheet].push(normalizeRow(added));
+
+    renderAll();
+    toast('İşlem kaydedildi');
+  } catch (err) { toast('Hata: ' + err.message); }
+}
+
+async function payTaksit(id) {
+  const rec = DATA.Krediler.find(r => String(r.id) === String(id));
+  if (!rec) return;
+  const amountStr = prompt('Ödenen tutar:', rec.aylikTaksit);
+  const amount = Number(amountStr);
+  if (!amount || amount <= 0) return;
+  try {
+    const yeniKalan = Math.max(0, rec.kalanTutar - amount);
+    const yeniKalanTaksit = Math.max(0, (rec.kalanTaksit||rec.taksitSayisi) - 1);
+    await apiCall('update', { sheet:'Krediler', id, data: { kalanTutar: yeniKalan, kalanTaksit: yeniKalanTaksit } });
+    rec.kalanTutar = yeniKalan; rec.kalanTaksit = yeniKalanTaksit;
+
+    const entry = { tarih: new Date().toISOString().slice(0,10), kategori: rec.kategori, aciklama: 'Kredi taksit ödemesi', tutar: amount };
+    const added = await apiCall('add', { sheet: 'Gider', data: entry });
+    DATA.Gider.push(normalizeRow(added));
+
+    renderAll();
+    toast('Taksit ödendi');
+  } catch (err) { toast('Hata: ' + err.message); }
+}
+
+async function payKart(id) {
+  const rec = DATA.KrediKartlari.find(r => String(r.id) === String(id));
+  if (!rec) return;
+  const amountStr = prompt('Ödeme tutarı:', rec.guncelBorc);
+  const amount = Number(amountStr);
+  if (!amount || amount <= 0) return;
+  try {
+    const yeniBorc = Math.max(0, rec.guncelBorc - amount);
+    await apiCall('update', { sheet:'KrediKartlari', id, data: { guncelBorc: yeniBorc } });
+    rec.guncelBorc = yeniBorc;
+
+    const entry = { tarih: new Date().toISOString().slice(0,10), kategori: rec.kategori, aciklama: 'Kredi kartı ödemesi', tutar: amount };
+    const added = await apiCall('add', { sheet: 'Gider', data: entry });
+    DATA.Gider.push(normalizeRow(added));
+
+    renderAll();
+    toast('Kart ödemesi kaydedildi');
+  } catch (err) { toast('Hata: ' + err.message); }
+}
+
+document.getElementById('modalOverlay').addEventListener('click', e => {
+  if (e.target.id === 'modalOverlay') closeModal();
+});
+
+loadAll();
+</script>
+</body>
+</html>
